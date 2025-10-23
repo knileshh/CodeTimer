@@ -11,8 +11,8 @@
     "test": "echo 'Running tests...'",
     "package": "npm run build && cd dist && zip -r ../codeforces-timer-extension.zip . -x '*.md'",
     "dev": "echo 'Starting development mode...'",
-    "format": "prettier --write 'src/**/*.js' '*.json' '*.html' '*.css'",
-    "format:check": "prettier --check 'src/**/*.js' '*.json' '*.html' '*.css'",
+    "format": "prettier --write \"src/**/*.js\" \"*.json\" \"*.html\" \"*.css\"",
+    "format:check": "prettier --check \"src/**/*.js\" \"*.json\" \"*.html\" \"*.css\"",
     "clean": "rm -rf dist/",
     "prebuild": "npm run lint && npm run format:check"
   },

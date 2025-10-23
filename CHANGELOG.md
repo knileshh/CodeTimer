@@ -5,6 +5,39 @@ All notable changes to the Codeforces Timer Extension will be documented in this
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.2.0] - 2025-10-18
+
+### Added - Achievement System
+- **Comprehensive Achievement System**: Track progress with 15+ unlockable badges across multiple categories
+- **Achievement Categories**: 
+  - 🏃 Speed Badges: Fast solve times (Lightning Fast, Speed Demon, The Flash)
+  - 📈 Progress Badges: Total problems solved (First Steps, Getting Started, Problem Solver, Master Solver)
+  - ⏱️ Time Badges: Cumulative coding hours (Hour Mark, Dedicated Coder, Marathon Runner) 
+  - 🔥 Streak Badges: Consecutive practice days (Warming Up, Week Warrior, Unstoppable)
+  - 🎯 Focus Badges: Countdown mode usage and completion milestones
+  - 📚 Consistency Badges: Daily practice pattern recognition
+- **Interactive Achievement Dashboard**: New tab in stats page showing all achievements with progress indicators
+- **Real-time Achievement Notifications**: Animated toast notifications when unlocking new badges
+- **Achievement Preview in Popup**: Quick overview showing recent unlocks and progress
+- **Progress Tracking**: Visual indicators showing progress toward next achievement milestones
+- **Achievement Tiers**: Bronze, Silver, and Gold badge levels with distinctive styling
+- **Smart Achievement Detection**: Automatic checking and unlocking based on user activity
+- **Achievement Persistence**: All unlocked achievements saved locally with unlock timestamps
+
+### Enhanced
+- **Statistics Dashboard**: Added tabbed interface for better navigation between stats and achievements
+- **Background Service**: Enhanced with achievement tracking and notification management
+- **Data Structure**: Expanded storage schema to include achievement progress and unlock history
+- **User Interface**: Improved visual hierarchy with achievement-focused design elements
+- **Performance Monitoring**: Added achievement checking to existing performance tracking system
+
+### Technical Improvements
+- **Modular Architecture**: Created dedicated `achievements.js` module for scalable badge system
+- **Event-Driven Updates**: Achievement checks triggered on key user actions (solving problems, timer usage)
+- **Efficient Storage**: Optimized achievement data storage with minimal performance impact
+- **Cross-Component Integration**: Seamless achievement system integration across popup, content, and background scripts
+- **Notification Management**: Smart notification queuing to prevent overwhelming users with multiple achievement unlocks
+
 ## [1.0.0] - 2025-01-20
 
 ### Added

@@ -128,7 +128,7 @@ class CodeforcesTimer {
       <div class="cf-timer-header">
         <span 
           class="cf-timer-title" 
-          title="Space: Start/Pause | Ctrl+R: Reset | Ctrl+S: Solved | Ctrl+C: Countdown | Esc: Close"
+          title="Space: Start/Pause | Ctrl+R: Reset | Ctrl+S: Solved | Ctrl+C: Countdown"
         >
           Timer
         </span>
@@ -383,11 +383,25 @@ class CodeforcesTimer {
 
   markAsSolved() {
     this.pauseTimer();
-    // Add solved marker to history
-    if (this.timerState.history.length > 0) {
+    
+    // Ensure there's a session to mark as solved
+    if (this.timerState.history.length === 0) {
+      // Create a session if none exists
+      this.timerState.history.push({
+        start: new Date(Date.now() - (this.timerState.elapsedSeconds * 1000)).toISOString(),
+        end: new Date().toISOString(),
+        solved: true
+      });
+    } else {
+      // Mark the last session as solved
       this.timerState.history[this.timerState.history.length - 1].solved = true;
     }
-    this.saveTimerState();
+    
+    // Force immediate save for mark as solved
+    this.saveTimerStateImmediately();
+
+    // Check for achievement unlocks after marking solved
+    this.checkAchievements();
 
     // Visual feedback
     const solvedBtn = this.widget.querySelector('.cf-timer-solved');
@@ -398,6 +412,10 @@ class CodeforcesTimer {
       solvedBtn.style.backgroundColor = '';
     }, 2000);
   }
+
+
+
+
 
   updateDisplay() {
     const timeDisplay = this.widget.querySelector('.cf-timer-time');
@@ -536,6 +554,22 @@ class CodeforcesTimer {
     return `${minutes}:${secs.toString().padStart(2, '0')}`;
   }
 
+  async saveTimerStateImmediately() {
+    if (this.isDestroyed) {
+      return;
+    }
+
+    try {
+      await chrome.runtime.sendMessage({
+        type: 'SAVE_TIMER_STATE',
+        problemKey: this.problemKey,
+        state: this.timerState
+      });
+    } catch (error) {
+      console.warn('Failed to save timer state:', error);
+    }
+  }
+
   async saveTimerState() {
     if (this.isDestroyed) {
       return;
@@ -579,6 +613,126 @@ class CodeforcesTimer {
         }
       }
     }, 5000);
+  }
+
+  async checkAchievements() {
+    try {
+      const response = await chrome.runtime.sendMessage({
+        type: 'CHECK_ACHIEVEMENTS'
+      });
+
+      if (response.success && response.newAchievements && response.newAchievements.length > 0) {
+        this.showAchievementToasts(response.newAchievements);
+      }
+    } catch (error) {
+      console.warn('Failed to check achievements:', error);
+    }
+  }
+
+  showAchievementToasts(achievements) {
+    achievements.forEach((achievement, index) => {
+      setTimeout(() => {
+        this.createAchievementToast(achievement);
+      }, index * 1000); // Stagger toasts by 1 second
+    });
+  }
+
+  showAchievementToast(achievement) {
+    // Create toast container if it doesn't exist
+    let toastContainer = document.querySelector('.cf-timer-toast-container');
+    if (!toastContainer) {
+      toastContainer = document.createElement('div');
+      toastContainer.className = 'cf-timer-toast-container';
+      document.body.appendChild(toastContainer);
+    }
+
+    // Create toast element
+    const toast = document.createElement('div');
+    toast.className = `cf-timer-achievement-toast cf-timer-achievement-${achievement.tier}`;
+    toast.innerHTML = `
+      <div class="cf-timer-toast-icon">${achievement.icon}</div>
+      <div class="cf-timer-toast-content">
+        <div class="cf-timer-toast-title">🏆 Achievement Unlocked!</div>
+        <div class="cf-timer-toast-name">${achievement.name}</div>
+        <div class="cf-timer-toast-description">${achievement.description}</div>
+      </div>
+    `;
+
+    // Add toast to container
+    toastContainer.appendChild(toast);
+
+    // Animate in
+    setTimeout(() => {
+      toast.classList.add('cf-timer-toast-show');
+    }, 100);
+
+    // Auto remove after 5 seconds
+    setTimeout(() => {
+      toast.classList.remove('cf-timer-toast-show');
+      setTimeout(() => {
+        if (toast.parentNode) {
+          toast.parentNode.removeChild(toast);
+        }
+      }, 300);
+    }, 5000);
+  }
+
+  createAchievementToast(achievement) {
+    // Create toast container if it doesn't exist
+    let toastContainer = document.querySelector('.cf-timer-toast-container');
+    if (!toastContainer) {
+      toastContainer = document.createElement('div');
+      toastContainer.className = 'cf-timer-toast-container';
+      document.body.appendChild(toastContainer);
+    }
+
+    // Create toast element
+    const toast = document.createElement('div');
+    toast.className = `cf-timer-achievement-toast cf-timer-achievement-${achievement.tier}`;
+
+    toast.innerHTML = `
+      <div class="cf-timer-toast-icon">${achievement.icon}</div>
+      <div class="cf-timer-toast-content">
+        <div class="cf-timer-toast-title">🏆 Achievement Unlocked!</div>
+        <div class="cf-timer-toast-name">${achievement.name}</div>
+        <div class="cf-timer-toast-description">${achievement.description}</div>
+      </div>
+    `;
+
+    // Add click handler to dismiss
+    toast.addEventListener('click', () => {
+      this.dismissToast(toast);
+    });
+
+    // Add to container and show
+    toastContainer.appendChild(toast);
+
+    // Trigger animation
+    setTimeout(() => {
+      toast.classList.add('cf-timer-toast-show');
+    }, 100);
+
+    // Auto-dismiss after 8 seconds
+    setTimeout(() => {
+      if (toast.parentNode) {
+        this.dismissToast(toast);
+      }
+    }, 8000);
+  }
+
+  dismissToast(toast) {
+    toast.classList.remove('cf-timer-toast-show');
+    setTimeout(() => {
+      if (toast.parentNode) {
+        toast.parentNode.removeChild(toast);
+
+        // Clean up container if empty
+        const container = document.querySelector('.cf-timer-toast-container');
+        if (container && container.children.length === 0) {
+          container.parentNode.removeChild(container);
+        }
+      }
+    }, 300);
   }
 
   hideWidget() {

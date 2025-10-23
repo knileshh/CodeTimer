@@ -1,7 +1,12 @@
 // Background service worker for Codeforces Timer Extension
+
+// Import Achievement System
+importScripts('./src/utils/achievements.js');
+
 class TimerBackground {
   constructor() {
     this.messageHandlers = new Map();
+    this.achievementManager = new AchievementManager();
     this.setupMessageHandlers();
     this.setupStorageListeners();
     this.setupErrorHandling();
@@ -15,6 +20,8 @@ class TimerBackground {
     this.messageHandlers.set('CLEAR_ALL_DATA', this.clearAllData.bind(this));
     this.messageHandlers.set('TOGGLE_EXTENSION', this.toggleExtension.bind(this));
     this.messageHandlers.set('REPORT_ERROR', this.reportError.bind(this));
+    this.messageHandlers.set('GET_ACHIEVEMENTS', this.getAchievements.bind(this));
+    this.messageHandlers.set('CHECK_ACHIEVEMENTS', this.checkAchievements.bind(this));
 
     chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       const handler = this.messageHandlers.get(message.type);
@@ -98,6 +105,10 @@ class TimerBackground {
           lastUpdated: new Date().toISOString()
         }
       });
+      
+      // Check for new achievements when state is saved
+      this.checkAndNotifyAchievements();
+      
       sendResponse({ success: true });
     } catch (error) {
       sendResponse({ success: false, error: error.message });
@@ -210,6 +221,100 @@ class TimerBackground {
       console.error('Failed to report error:', error);
       sendResponse({ success: false, error: error.message });
     }
+  }
+
+  async getAchievements(message, sendResponse) {
+    try {
+      const result = await chrome.storage.local.get(['userAchievements']);
+      const achievements = result.userAchievements || {};
+      sendResponse({ success: true, achievements });
+    } catch (error) {
+      sendResponse({ success: false, error: error.message });
+    }
+  }
+
+  async checkAchievements(message, sendResponse) {
+    try {
+      const allData = await chrome.storage.local.get();
+      const userStats = this.achievementManager.calculateUserStats(allData);
+      const unlockedAchievements = allData.userAchievements || {};
+      
+      const newAchievements = await this.achievementManager.checkForNewAchievements(
+        userStats, 
+        unlockedAchievements
+      );
+
+      if (newAchievements.length > 0) {
+        // Update storage with new achievements
+        const updatedAchievements = { ...unlockedAchievements };
+        newAchievements.forEach(achievement => {
+          updatedAchievements[achievement.id] = achievement;
+        });
+
+        await chrome.storage.local.set({ userAchievements: updatedAchievements });
+
+        // Show notifications for new achievements
+        this.showAchievementNotifications(newAchievements);
+      }
+
+      sendResponse({ 
+        success: true, 
+        newAchievements,
+        userStats,
+        totalUnlocked: Object.keys(allData.userAchievements || {}).length
+      });
+    } catch (error) {
+      sendResponse({ success: false, error: error.message });
+    }
+  }
+
+  async checkAndNotifyAchievements() {
+    try {
+      const allData = await chrome.storage.local.get();
+      const userStats = this.achievementManager.calculateUserStats(allData);
+      const unlockedAchievements = allData.userAchievements || {};
+      
+      const newAchievements = await this.achievementManager.checkForNewAchievements(
+        userStats, 
+        unlockedAchievements
+      );
+
+      if (newAchievements.length > 0) {
+        // Update storage with new achievements
+        const updatedAchievements = { ...unlockedAchievements };
+        newAchievements.forEach(achievement => {
+          updatedAchievements[achievement.id] = achievement;
+        });
+
+        await chrome.storage.local.set({ userAchievements: updatedAchievements });
+
+        // Show notifications for new achievements
+        this.showAchievementNotifications(newAchievements);
+      }
+    } catch (error) {
+      console.error('Failed to check achievements:', error);
+    }
+  }
+
+  showAchievementNotifications(achievements) {
+    achievements.forEach((achievement, index) => {
+      // Stagger notifications to avoid overwhelming the user
+      setTimeout(() => {
+        chrome.notifications.create(`achievement-${achievement.id}`, {
+          type: 'basic',
+          iconUrl: '/icons/icon48.png',
+          title: '🏆 Achievement Unlocked!',
+          message: `${achievement.name}\n${achievement.description}`,
+          priority: 1,
+          requireInteraction: false
+        });
+
+        // Auto-clear notification after 5 seconds
+        setTimeout(() => {
+          chrome.notifications.clear(`achievement-${achievement.id}`);
+        }, 5000);
+      }, index * 1000);
+    });
   }
 }
 

@@ -132,6 +132,97 @@
     .status.error {
       color: #f44336;
     }
+
+    /* Achievement Styles */
+    .achievements-preview {
+      background: #ffffff;
+      border: 1px solid #e0e0e0;
+      border-radius: 6px;
+      padding: 12px;
+      margin-bottom: 12px;
+      max-height: 120px;
+      overflow-y: auto;
+    }
+
+    .achievement-badge {
+      display: flex;
+      align-items: center;
+      padding: 6px 8px;
+      border-radius: 4px;
+      margin-bottom: 6px;
+      font-size: 11px;
+      border: 1px solid transparent;
+    }
+
+    .achievement-badge:last-child {
+      margin-bottom: 0;
+    }
+
+    .achievement-badge.bronze {
+      background: #FFF8E7;
+      border-color: #CD7F32;
+      color: #8B5A00;
+    }
+
+    .achievement-badge.silver {
+      background: #F8F9FA;
+      border-color: #C0C0C0;
+      color: #6C757D;
+    }
+
+    .achievement-badge.gold {
+      background: #FFFBF0;
+      border-color: #FFD700;
+      color: #B8860B;
+    }
+
+    .achievement-badge.locked {
+      background: #f5f5f5;
+      border-color: #ddd;
+      color: #999;
+      opacity: 0.6;
+    }
+
+    .achievement-icon {
+      margin-right: 8px;
+      font-size: 14px;
+    }
+
+    .achievement-details {
+      flex: 1;
+    }
+
+    .achievement-name {
+      font-weight: 600;
+      margin-bottom: 2px;
+    }
+
+    .achievement-description {
+      font-size: 10px;
+      opacity: 0.8;
+    }
+
+    .achievement-progress {
+      font-size: 9px;
+      color: #666;
+      margin-top: 2px;
+    }
+
+    .achievements-summary {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+      font-size: 12px;
+      color: #666;
+    }
+
+    .loading {
+      text-align: center;
+      color: #666;
+      font-size: 12px;
+      padding: 20px;
+    }
   </style>
 </head>
 <body>
@@ -149,6 +240,14 @@
     <div class="status" id="status"></div>
   </div>
   
+  <div class="section">
+    <h3>Achievements</h3>
+    <div class="achievements-preview" id="achievementsPreview">
+      <div class="loading">Loading achievements...</div>
+    </div>
+    <button class="btn" id="viewAchievementsBtn">🏆 View All Achievements</button>
+  </div>
+
   <div class="section">
     <h3>Statistics</h3>
     <button class="btn" id="viewStatsBtn">📊 View Stats</button>
