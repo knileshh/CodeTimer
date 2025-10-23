@@ -41,6 +41,16 @@ A powerful browser extension that provides a floating stopwatch for Codeforces p
 - **Smart Notifications**: Enhanced browser notifications with countdown details
 - **Auto-Reset**: Automatic timer reset after countdown completion
 
+### 🏆 **Achievement System**
+- **Progress Badges**: Unlock achievements for solving 1, 5, 25, 100+ problems
+- **Speed Badges**: Earn recognition for fast solve times (under 5min, 3min, 1min)
+- **Time Badges**: Milestone rewards for total coding hours (1hr, 10hrs, 100hrs)
+- **Streak Badges**: Daily practice consistency rewards (3, 7, 30 days)
+- **Focus Badges**: Countdown mode usage milestones and completion tracking
+- **Visual Feedback**: Animated toast notifications for new achievement unlocks
+- **Progress Tracking**: Real-time progress indicators showing next milestone goals
+- **Achievement Dashboard**: Dedicated tab in stats page with completion overview
+
 ## 🚀 Quick Start
 
 ### Installation (Development)
@@ -221,8 +231,8 @@ We welcome contributions! Please follow these guidelines:
 - [x] **Sound Alerts**: Audio notifications for countdown completion
 - [x] **Progress Tracking**: Real-time countdown progress visualization
 
-### Version 1.2 (Planned)
-- [ ] **Achievement System**: Unlock badges for milestones
+### Version 1.2 (✅ Completed)
+- [x] **Achievement System**: Unlock badges for milestones
 - [ ] **Export Data**: Download statistics as CSV/JSON
 - [ ] **Keyboard Shortcuts**: Quick timer controls
 - [ ] **Custom Themes**: Personalized widget appearance

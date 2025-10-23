@@ -34,6 +34,9 @@ class PopupManager {
 
       const toggle = document.getElementById('extensionToggle');
       toggle.classList.toggle('active', enabled);
+
+      // Load achievements
+      this.loadAchievements();
     } catch (error) {
       this.showStatus('Error loading settings', 'error');
     }
@@ -47,6 +50,10 @@ class PopupManager {
     // View stats button
     const viewStatsBtn = document.getElementById('viewStatsBtn');
     viewStatsBtn.addEventListener('click', () => this.viewStats());
+
+    // View achievements button
+    const viewAchievementsBtn = document.getElementById('viewAchievementsBtn');
+    viewAchievementsBtn.addEventListener('click', () => this.viewAchievements());
 
     // Open stats link
     const openStatsLink = document.getElementById('openStatsLink');
@@ -202,6 +209,95 @@ class PopupManager {
     } else {
       return `${secs}s`;
     }
+  }
+
+  async loadAchievements() {
+    try {
+      const response = await chrome.runtime.sendMessage({ type: 'CHECK_ACHIEVEMENTS' });
+
+      if (response.success) {
+        this.displayAchievementPreview(response);
+      } else {
+        this.showAchievementError();
+      }
+    } catch (error) {
+      console.error('Failed to load achievements:', error);
+      this.showAchievementError();
+    }
+  }
+
+  displayAchievementPreview(data) {
+    const container = document.getElementById('achievementsPreview');
+    const { userStats, totalUnlocked } = data;
+
+    // Import achievement definitions (simplified for popup)
+    const sampleAchievements = [
+      {
+        id: 'first_steps',
+        name: 'First Steps',
+        icon: '🐣',
+        tier: 'bronze',
+        condition: stats => stats.totalSolved >= 1
+      },
+      {
+        id: 'getting_started',
+        name: 'Getting Started',
+        icon: '🌱',
+        tier: 'bronze',
+        condition: stats => stats.totalSolved >= 5
+      },
+      {
+        id: 'lightning_fast',
+        name: 'Lightning Fast',
+        icon: '⚡',
+        tier: 'bronze',
+        condition: stats => stats.fastestSolve && stats.fastestSolve < 300
+      },
+      {
+        id: 'problem_solver',
+        name: 'Problem Solver',
+        icon: '🧩',
+        tier: 'silver',
+        condition: stats => stats.totalSolved >= 25
+      }
+    ];
+
+    let html = `
+      <div class="achievements-summary">
+        <span>🏆 ${totalUnlocked || 0} unlocked</span>
+        <span>${userStats?.totalSolved || 0} problems solved</span>
+      </div>
+    `;
+
+    // Show top 3 achievements (mix of unlocked and next to unlock)
+    const previewAchievements = sampleAchievements.slice(0, 3);
+
+    previewAchievements.forEach(achievement => {
+      const isUnlocked = achievement.condition(userStats || {});
+      html += `
+        <div class="achievement-badge ${isUnlocked ? achievement.tier : 'locked'}">
+          <div class="achievement-icon">${achievement.icon}</div>
+          <div class="achievement-details">
+            <div class="achievement-name">${achievement.name}</div>
+            <div class="achievement-description">
+              ${isUnlocked ? 'Unlocked!' : 'Not yet unlocked'}
+            </div>
+          </div>
+        </div>
+      `;
+    });
+
+    container.innerHTML = html;
+  }
+
+  showAchievementError() {
+    const container = document.getElementById('achievementsPreview');
+    container.innerHTML = '<div class="loading">Failed to load achievements</div>';
+  }
+
+  viewAchievements() {
+    // Open achievements page in stats
+    chrome.tabs.create({ url: chrome.runtime.getURL('stats.html#achievements') });
   }
 
   showStatus(message, type = '') {

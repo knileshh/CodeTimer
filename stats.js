@@ -11,8 +11,11 @@ class StatsManager {
   async init() {
     try {
       this.showLoading();
+      this.setupTabs();
       await this.loadStats();
+      await this.loadAchievements();
       this.setupEventListeners();
+      this.checkUrlHash();
     } catch (error) {
       console.error('Failed to initialize stats:', error);
       this.handleInitializationError(error);
@@ -214,8 +217,164 @@ class StatsManager {
     });
   }
 
+  setupTabs() {
+    const tabs = document.querySelectorAll('.tab');
+    tabs.forEach(tab => {
+      tab.addEventListener('click', () => {
+        const tabId = tab.getAttribute('data-tab');
+        this.switchTab(tabId);
+      });
+    });
+  }
+
+  switchTab(tabId) {
+    // Remove active class from all tabs and content
+    document.querySelectorAll('.tab').forEach(tab => tab.classList.remove('active'));
+    document.querySelectorAll('.tab-content').forEach(content => content.classList.remove('active'));
+
+    // Add active class to selected tab and content
+    document.querySelector(`[data-tab="${tabId}"]`).classList.add('active');
+    document.getElementById(`${tabId}-tab`).classList.add('active');
+
+    // Update URL hash
+    window.location.hash = tabId;
+  }
+
+  checkUrlHash() {
+    const hash = window.location.hash.substr(1);
+    if (hash && ['stats', 'achievements'].includes(hash)) {
+      this.switchTab(hash);
+    }
+  }
+
+  async loadAchievements() {
+    try {
+      const response = await this.sendMessage({ type: 'CHECK_ACHIEVEMENTS' });
+      
+      if (response.success) {
+        this.displayAchievements(response);
+      } else {
+        this.showAchievementError();
+      }
+    } catch (error) {
+      console.error('Failed to load achievements:', error);
+      this.showAchievementError();
+    }
+  }
+
+  displayAchievements(data) {
+    const { userStats, totalUnlocked } = data;
+    
+    // Achievement definitions (imported from achievements.js conceptually)
+    const achievementCategories = {
+      'Speed': [
+        { id: 'lightning_fast', name: 'Lightning Fast ⚡', description: 'Solve a problem in under 5 minutes', tier: 'bronze', condition: stats => stats.fastestSolve && stats.fastestSolve < 300 },
+        { id: 'speed_demon', name: 'Speed Demon 🏃‍♂️', description: 'Solve a problem in under 3 minutes', tier: 'silver', condition: stats => stats.fastestSolve && stats.fastestSolve < 180 },
+        { id: 'flash', name: 'The Flash ⭐', description: 'Solve a problem in under 1 minute', tier: 'gold', condition: stats => stats.fastestSolve && stats.fastestSolve < 60 }
+      ],
+      'Progress': [
+        { id: 'first_steps', name: 'First Steps 🐣', description: 'Solve your first problem', tier: 'bronze', condition: stats => stats.totalSolved >= 1 },
+        { id: 'getting_started', name: 'Getting Started 🌱', description: 'Solve 5 problems', tier: 'bronze', condition: stats => stats.totalSolved >= 5 },
+        { id: 'problem_solver', name: 'Problem Solver 🧩', description: 'Solve 25 problems', tier: 'silver', condition: stats => stats.totalSolved >= 25 },
+        { id: 'master_solver', name: 'Master Solver 🏆', description: 'Solve 100 problems', tier: 'gold', condition: stats => stats.totalSolved >= 100 }
+      ],
+      'Time': [
+        { id: 'hour_mark', name: 'Hour Mark ⏰', description: 'Code for a total of 1 hour', tier: 'bronze', condition: stats => stats.totalTime >= 3600 },
+        { id: 'dedicated', name: 'Dedicated Coder 💻', description: 'Code for a total of 10 hours', tier: 'silver', condition: stats => stats.totalTime >= 36000 },
+        { id: 'marathon_runner', name: 'Marathon Runner 🏃‍♀️', description: 'Code for a total of 100 hours', tier: 'gold', condition: stats => stats.totalTime >= 360000 }
+      ]
+    };
+
+    // Update summary
+    const totalAchievements = Object.values(achievementCategories).flat().length;
+    const unlockedCount = totalUnlocked || 0;
+    const completionPercentage = Math.round((unlockedCount / totalAchievements) * 100);
+
+    document.getElementById('unlockedCount').textContent = unlockedCount;
+    document.getElementById('totalAchievements').textContent = totalAchievements;
+    document.getElementById('completionPercentage').textContent = completionPercentage + '%';
+    document.getElementById('progressFill').style.width = completionPercentage + '%';
+
+    // Display achievement categories
+    const container = document.getElementById('achievementsGrid');
+    let html = '';
+
+    for (const [categoryName, achievements] of Object.entries(achievementCategories)) {
+      html += `
+        <div class="achievement-category">
+          <div class="category-header">
+            <div class="category-icon">${this.getCategoryIcon(categoryName)}</div>
+            <div class="category-title">${categoryName}</div>
+          </div>
+          <ul class="achievement-list">
+      `;
+
+      achievements.forEach(achievement => {
+        const isUnlocked = achievement.condition(userStats || {});
+        const progress = this.getAchievementProgress(achievement, userStats || {});
+        
+        html += `
+          <li class="achievement-item ${isUnlocked ? 'unlocked ' + achievement.tier : 'locked'}">
+            <div class="achievement-icon-large">${achievement.name.split(' ')[1] || '🏆'}</div>
+            <div class="achievement-info">
+              <div class="achievement-title">${achievement.name}</div>
+              <div class="achievement-desc">${achievement.description}</div>
+              ${isUnlocked ? 
+                '<div class="achievement-date">Unlocked!</div>' : 
+                `<div class="achievement-progress">${progress}</div>`
+              }
+            </div>
+          </li>
+        `;
+      });
+
+      html += `
+          </ul>
+        </div>
+      `;
+    }
+
+    container.innerHTML = html;
+  }
+
+  getCategoryIcon(categoryName) {
+    const icons = {
+      'Speed': '⚡',
+      'Progress': '📈', 
+      'Time': '⏱️',
+      'Streak': '🔥',
+      'Focus': '🎯'
+    };
+    return icons[categoryName] || '🏆';
+  }
+
+  getAchievementProgress(achievement, userStats) {
+    const { id } = achievement;
+    
+    if (id === 'first_steps') return `Solved: ${userStats.totalSolved || 0}/1`;
+    if (id === 'getting_started') return `Solved: ${userStats.totalSolved || 0}/5`;
+    if (id === 'problem_solver') return `Solved: ${userStats.totalSolved || 0}/25`;
+    if (id === 'master_solver') return `Solved: ${userStats.totalSolved || 0}/100`;
+    
+    if (id === 'lightning_fast') return userStats.fastestSolve ? `Best: ${Math.round(userStats.fastestSolve)}s (need <300s)` : 'No solves yet';
+    if (id === 'speed_demon') return userStats.fastestSolve ? `Best: ${Math.round(userStats.fastestSolve)}s (need <180s)` : 'No solves yet';
+    if (id === 'flash') return userStats.fastestSolve ? `Best: ${Math.round(userStats.fastestSolve)}s (need <60s)` : 'No solves yet';
+    
+    if (id === 'hour_mark') return `Time: ${Math.round((userStats.totalTime || 0) / 3600)}h/1h`;
+    if (id === 'dedicated') return `Time: ${Math.round((userStats.totalTime || 0) / 3600)}h/10h`;
+    if (id === 'marathon_runner') return `Time: ${Math.round((userStats.totalTime || 0) / 3600)}h/100h`;
+    
+    return 'Progress tracking';
+  }
+
+  showAchievementError() {
+    const container = document.getElementById('achievementsGrid');
+    container.innerHTML = '<div class="no-data">Failed to load achievements. Please refresh the page.</div>';
+  }
+
   setupEventListeners() {
     // Add any additional event listeners here
+    window.addEventListener('hashchange', () => this.checkUrlHash());
   }
 }
 

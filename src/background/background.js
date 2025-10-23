@@ -15,6 +15,7 @@ class TimerBackground {
     this.messageHandlers.set('CLEAR_ALL_DATA', this.clearAllData.bind(this));
     this.messageHandlers.set('TOGGLE_EXTENSION', this.toggleExtension.bind(this));
     this.messageHandlers.set('REPORT_ERROR', this.reportError.bind(this));
+    this.messageHandlers.set('CHECK_ACHIEVEMENTS', this.checkAchievements.bind(this));
 
     chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       const handler = this.messageHandlers.get(message.type);
@@ -215,6 +216,123 @@ class TimerBackground {
       console.error('Failed to report error:', error);
       sendResponse({ success: false, error: error.message });
     }
+  }
+
+  async checkAchievements(message, sendResponse) {
+    try {
+      // Import achievements module if not already available
+      if (!self.AchievementManager) {
+        importScripts('/src/utils/achievements.js');
+      }
+
+      const achievementManager = new self.AchievementManager();
+      
+      // Get all user data
+      const allData = await chrome.storage.local.get();
+      const userStats = this.calculateUserStats(allData);
+      
+      // Get currently unlocked achievements
+      const unlockedAchievements = allData.unlockedAchievements || {};
+      
+      // Check for new achievements
+      const newAchievements = await achievementManager.checkForNewAchievements(userStats, unlockedAchievements);
+      
+      // Save newly unlocked achievements
+      if (newAchievements && newAchievements.length > 0) {
+        const updatedUnlocked = { ...unlockedAchievements };
+        newAchievements.forEach(achievement => {
+          updatedUnlocked[achievement.id] = achievement;
+        });
+        await chrome.storage.local.set({ unlockedAchievements: updatedUnlocked });
+      }
+      
+      sendResponse({ 
+        success: true, 
+        newAchievements: newAchievements || [],
+        userStats: userStats,
+        totalUnlocked: newAchievements ? newAchievements.length : 0
+      });
+    } catch (error) {
+      console.error('Failed to check achievements:', error);
+      sendResponse({ success: false, error: error.message });
+    }
+  }
+
+  calculateUserStats(allData) {
+    const problemKeys = Object.keys(allData).filter(key => key.startsWith('cf_'));
+    
+    let totalSolved = 0;
+    let totalTime = 0;
+    let fastestSolve = null;
+    let countdownsUsed = 0;
+    let countdownsCompleted = 0;
+
+    for (const key of problemKeys) {
+      const data = allData[key];
+      if (!data?.history) {
+        continue;
+      }
+
+      for (const session of data.history) {
+        if (session.solved) {
+          totalSolved++;
+          
+          const sessionTime = session.end
+            ? (new Date(session.end) - new Date(session.start)) / 1000
+            : 0;
+          
+          if (!fastestSolve || sessionTime < fastestSolve) {
+            fastestSolve = sessionTime;
+          }
+        }
+        
+        if (session.end) {
+          const sessionTime = (new Date(session.end) - new Date(session.start)) / 1000;
+          totalTime += sessionTime;
+        }
+        
+        if (session.countdownUsed) {
+          countdownsUsed++;
+          if (session.countdownCompleted) {
+            countdownsCompleted++;
+          }
+        }
+      }
+    }
+
+    // Calculate streaks (simplified - you can make this more sophisticated)
+    const currentStreak = this.calculateCurrentStreak(allData);
+
+    return {
+      totalSolved,
+      totalTime,
+      fastestSolve,
+      countdownsUsed,
+      countdownsCompleted,
+      currentStreak,
+      consistentWeek: false // TODO: Implement proper calculation
+    };
+  }
+
+  calculateCurrentStreak(allData) {
+    // Simplified streak calculation
+    // In a real implementation, you'd track daily activity
+    const problemKeys = Object.keys(allData).filter(key => key.startsWith('cf_'));
+    const recentDays = new Set();
+    
+    for (const key of problemKeys) {
+      const data = allData[key];
+      if (!data?.history) continue;
+      
+      for (const session of data.history) {
+        if (session.solved) {
+          const date = new Date(session.end || session.start).toDateString();
+          recentDays.add(date);
+        }
+      }
+    }
+    
+    return recentDays.size; // Simplified - should be consecutive days
   }
 }
 

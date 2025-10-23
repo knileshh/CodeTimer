@@ -14,6 +14,7 @@ const SRC_DIR = 'src';
 // Files to copy to build directory
 const COPY_FILES = [
   'manifest.json',
+  'background.js',
   'styles.css',
   'stats.html',
   'stats.js',
